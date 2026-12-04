@@ -8,7 +8,9 @@ SKILL.md の手順 2 と 3 で書くファイルの規則。図、表、数式�
 アドオンの取り込みダイアログは HTML のファイルを Mozilla Readability に通して本文を取り出し（2026-10-16 から）、題を h1 として
 本文の前に置く。そのあと文書の直下の p とリストを 1 個ずつ `<div data-ir>` で包んでカードにする（取り込みの irPrepare）。
 Readability は style と class の属性と、表示用とする属性（align, border, bgcolor, valign など。表の width と height も）を外す。
-外れるもの、形が変わるものは書かない。check.py が、取り込みで外れる属性と、減るか形の変わる要素を誤りとして出す。
+取り込みは、style のうち字に付いた印の性質だけを Readability の前にとっておき、あとで戻す（12）。
+本文は字も印も全部書く（SKILL.md の「この HTML が利用者にとって何か」）。取り込みで外れるか形が変わる書き方は、書いたものが
+利用者に届かないので使わず、残る書き方に替える。check.py が、取り込みで外れる属性と、減るか形の変わる要素を誤りとして出す。
 
 ## 1 ファイル全体
 
@@ -17,12 +19,13 @@ Readability は style と class の属性と、表示用とする属性（align,
   段をまたぐ見出しや図は、それがページ上で占める位置で流れに入れる。
 - 段落の途中に図や表が来る場合（段の途中に挟まっている場合）は、その段落を書き終えてから図や表を書く。
 - 文字は PDF に書かれているとおりに書く。要約、言い換え、並べ替え、補いをしない。
-  誤植も直さない。
+  誤植も直さない。字に付いた印も書く（12）。
 
 ## 2 書かないもの
 
-- 柱（ページの上下に毎ページ出る雑誌名、章題、著者名）、ページ番号、トンボ、スキャンの汚れ。
-  理由: `<p>` で書くとカードになり、同じ文のカードがページの数だけできる。
+- 柱（ページの上下に毎ページ出る雑誌名、章題、著者名）、ページ番号、トンボ、スキャンの汚れ、前の持ち主の書き込み
+  （余白のメモ、手で引いた線、マーカー）。
+  理由: どれも著者が読者に向けて印刷した本文ではない。柱とページ番号は、`<p>` で書くとカードになり、同じ文のカードがページの数だけできる。
 - 印刷されたページ番号は、ファイルの 1 行目に `<!-- page-label: 245 -->` と書く。assemble.py がdata-pdf-page の span
   （`data-page-label`）に入れる。ページ番号が印刷されていなければ書かない。
 
@@ -160,13 +163,39 @@ Readability は style と class の属性と、表示用とする属性（align,
 - 画像を拡大しても（crop.py --zoom）読めない文字は、推測で埋めない。
   - 読みが 2 通り考えられる: `<span data-pdf-unclear data-alt="もう一つの読み">いちばん確からしい読み</span>`
   - 読めない: `<span data-pdf-unclear>[?]</span>`（字数が分かれば `[?]` をその数だけ）
-  - 印は data- の属性にする（取り込みは class を外すが、data- の属性は残す）。
+  - 目印は data- の属性にする（取り込みは class を外すが、data- の属性は残す）。
 
-## 12 文字の飾り
+## 12 字に付いた印
 
-- 斜体は `<i>`、太字は `<b>`、下線は `<u>`。PDF で飾りに意味がある箇所（書名、例文の語、強調）は残す。
-  本文全体の書体の違いは写さない。小型大文字は、印刷された字の大文字と小文字のまま、飾りを付けずに書く。
-- style（色、書体、小型大文字、揃え）と class は付けない。
+- 印刷された字に付いている印は、全部書く。斜体、太字、下線、上線、取り消し線、傍点（字の上や横の点や丸）、上付きと下付き、
+  ルビ、小型大文字、そのほか字に付いたどの印も、どの言語でも同じ。何の印か分からなくても書く。
+  理由: 印は文の一部で、強調、書名、例文の語、発音、訂正などを担う。どの印に意味があるかを決めたのは著者で、利用者は
+  この HTML だけを読む（SKILL.md の「この HTML が利用者にとって何か」）。
+- HTML に要素のある印は、要素で書く。斜体 `<i>`、太字 `<b>`、1 本線の下線 `<u>`、1 本線の取り消し線 `<s>`、上付き `<sup>`、
+  下付き `<sub>`、ルビ `<ruby>字<rt>読み</rt></ruby>`。
+- 要素の無い印は `<span style="…">` で書く。style に書いてよいのは次の性質だけ。
+  - 線（上線、下線、取り消し線）: `text-decoration-line`（`overline`, `underline`, `line-through`。重なっていれば並べる）。
+    線の形は `text-decoration-style`（`double`, `wavy`, `dotted`, `dashed`）、色は `text-decoration-color`、太さは
+    `text-decoration-thickness`。この三つは `text-decoration-line` と一緒に書く（`<u>` や `<s>` に付けても、
+    `text-decoration-line` が無ければ取り込みで外れる）。
+  - 傍点: `text-emphasis-style`（`filled dot`, `open circle`, `filled sesame` など、印刷の形に近いもの）。字の下や左に
+    付いていれば `text-emphasis-position`（`under right`, `over left` など）、色は `text-emphasis-color`。
+  - 小型大文字: `font-variant-caps: small-caps`。字は、印刷で大きい大文字のところを大文字、小型大文字のところを小文字で書く。
+  ```
+  <p>… the <span style="font-variant-caps: small-caps">bce</span> date …
+  <span style="text-decoration-line: overline">ab</span>c …
+  <span style="text-decoration-line: underline; text-decoration-style: wavy">word</span> …</p>
+  ```
+  理由: 取り込みは Readability の前に、style のうちこれらの性質だけをとっておき、あとで戻す（addon2/ir2/import.js の
+  irTextMarks。Pilcrow も同じファイル）。ほかの性質は外れる。2026-12-05 に Chrome と WebKit で、これらの印が残って描かれ、
+  色や字の大きさが外れることを確かめた。
+- 印は、印刷で掛かっている字だけを包む。線や点が途中で切れていれば、そこで要素を分ける。拡大して確かめる
+  （SKILL.md の手順 2）。
+- 印を、字の後ろに付ける文字（結合文字の上線 U+0305、下線 U+0332 など）で書かない。
+  理由: 線が字ごとの短い線に途切れ、仮名では字からずれて描かれる（2026-12-05 に Chrome で確かめた）。
+- 数式の中の印は TeX で書く（`\overline`, `\underline` など。figures-tables-math.md の 8）。
+- style に、上の性質のほか（色、書体、字の大きさ、揃え）を書かない。class も付けない。check.py が誤りとして出す。
+  本文全体の書体、色、字の大きさは版の体裁で、本文ではない。
   理由: 取り込みが外す（Readability の _cleanStyles と _cleanClasses）。
 
 ## 13 文書の中のリンク

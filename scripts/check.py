@@ -8,8 +8,8 @@
   カード（文書の直下の <div data-ir>）を数える。取り込みで形が変わるもの（段落の中のブロック、p の中の見出し）を知らせる。
   取り込みダイアログは HTML のファイルを先に Readability に通すが、写しには Readability は無い。出力が記事の本文だけなら
   Readability はそれを残し、題の h1 を外して、題（と著者の行）を本文の前に置き直す（2026-10-16 に確かめた）。
-- 取り込みで外れる属性と要素（Readability が外す style、class、表示用の属性と、取り込みの規則で減る要素）を誤りとして知らせる。
-  スキルは取り込みで残らないものを出力に書かない。
+- 取り込みで外れる属性と要素（Readability が外す class、表示用の属性、文字の印でない style と、取り込みの規則で減る要素）を
+  誤りとして知らせる。外れる書き方をした所は、取り込みで残る書き方に替える。
 - カードの一覧を WORK/check/cards.txt（--work が無ければ OUT の隣の OUT.cards.txt）に書く。
   各行: 段落の ID、ページ、文字数、先頭の文字。
 - 警告: 見出しなのにカードになったもの（draft.py が見出しと見なした文か、番号などで始まる短い文）、カードになった文献の一覧、短すぎるカード、数字だけのカード、同じ文のカード、前の段落の続きらしいカード（前が文の途中で終わり、
@@ -17,7 +17,8 @@
   言語と向きの属性の不足（右から左の文字に dir="rtl" が無い、かなに lang="ja" が無い、など）、
   どのカードにも入らない文字（見出し、キャプション、表、pre、blockquote、数式の外）。
 - --work があれば、テキストレイヤのあるデジタルのページごとに、テキストレイヤの語のうち出力に入った割合を出す。
-- 数式、表、図、右から左の段落があれば、見た目の確認が要ると知らせる（無ければ要らないと知らせる）。
+- 数式、表、図、右から左の段落、文字の印（下線、上線、傍点、上付きなど）があれば、見た目の確認が要ると知らせる
+  （無ければ要らないと知らせる）。
 - 取り込みダイアログのプレビューと同じページ（ir_rules.preview_html）を WORK/check/preview.html に書く。
   --render で、それを Chromium（playwright。setup.py --render で用意する）で描いた画像 WORK/check/preview-NN.png にする。
 終了コード: 誤りがあれば 1（警告だけなら 0）。
@@ -93,6 +94,7 @@ def lost_on_import(raw, soup, units) -> list:
         if t.name == "svg" or t.find_parent("svg"):
             continue
         strip.update(a for a in t.attrs if a in C.READABILITY_STRIPS
+                     and not (a == "style" and C.only_text_marks(t[a]))
                      or a in ("width", "height") and t.name in C.READABILITY_SIZE_ELEMS)
     out += [f"{n} {k}= attribute(s) are removed by Readability on import" for k, n in sorted(strip.items())]
     return out
@@ -302,7 +304,8 @@ def main() -> None:
     print(f"card list: {cards_file}")
     worth = [(len(soup.find_all("math")), "formula(s)"), (len(soup.find_all("table")), "table(s)"),
              (len(soup.find_all("figure")), "figure(s)"),
-             (len(soup.find_all(attrs={"dir": "rtl"})), "right-to-left block(s)")]
+             (len(soup.find_all(attrs={"dir": "rtl"})), "right-to-left block(s)"),
+             (len(soup.find_all(["u", "s", "sup", "sub", "ruby"]) + soup.find_all(style=True)), "mark(s) on text")]
     worth = [f"{n} {what}" for n, what in worth if n]
     print("visual check: " + ("worth doing for " + ", ".join(worth) + " (--render, then look at the images)"
                               if worth else "not needed (text only; skip --render)"))

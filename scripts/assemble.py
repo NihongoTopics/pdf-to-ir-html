@@ -25,14 +25,15 @@
 - data-pdf-page の span <span data-pdf-page="N" [data-page-label="…"]></span> を、各ページの最初の要素の中に入れる
   （続きの段落ではつなぎ目に）。段落の間には入れない（入れると Merge Previous/Next が使えなくなる）。
 - <tex> を MathML にする（tex2mml.py）。TeX の誤りがあれば一覧を出して止まる（--allow-math-errors で続ける）。
-- <img src="figs/..."> を data URI にする。src と alt 以外の属性は外す。
+- <img src="figs/..."> を data URI にする。src と alt 以外の属性は外す。段落の文の中の画像（画像にした式）には width と
+  height を付け、印刷の本文の字の大きさを、カードの字の大きさ（17 px）に合わせる。
 - アドオンの取り込みに合わせて形を替える（どれもアドオンの取り込みの規則による。references/markup.md）:
   - 脚注 <aside class="pdf-footnote"> を外し、中の <p> を本文の段落と並べる（aside の中はカードにならないため）。
     中の要素に data-pdf-footnote を付ける（アドオンと Pilcrow が、注を本文より小さく字下げして出す）。
   - <ul type="none"> と <ol type="none"> の type="none" を、直下の各 <li> に移す（ブラウザが番号と記号を付けない。
     ol の type="none" は効かず、li の type="none" は効く）。
 - 下書きの印（data-box, <!--hy?--> などのコメント）とソフトハイフンを外す。
-- 取り込みで問題になる形（段落の中のブロック、figure の外の img など）と、文書の中のリンク（行き先の無い <a href="#…">、
+- 取り込みで問題になる形（段落の中のブロック、figure の外で段落の文の中でもない img、Anki が枠や斜線を描かない数式など）と、文書の中のリンク（行き先の無い <a href="#…">、
   重なった id）を調べ、誤りとして止まる。
 """
 import sys
@@ -41,6 +42,7 @@ import _common as C
 
 import argparse
 import base64
+import json
 import re
 from pathlib import Path
 
@@ -357,15 +359,46 @@ def convert_math(work: Path, article, P: Problems, allow: bool) -> int:
         if r["error"]:
             (P.warn if allow else P.error)(t, f"TeX error ({r['error']}): {t.get_text()!r}")
         math = BeautifulSoup(r["mathml"], "html.parser").find("math")
+        if math.find("menclose"):
+            P.error(t, f"the box or strike of \\boxed, \\cancel and the like is not drawn in Anki; write this formula "
+                       f"as an image (figures-tables-math.md 8): {t.get_text()!r}")
         t.replace_with(math)
     return len(texs)
 
 
+CARD_TEXT_PX = 17   # アドオンのカードの字の大きさ（addon2/ir2/card.css の .card）
+
+
+def body_text_pt(work: Path):
+    """印刷の本文の字の大きさ（pt）。テキストレイヤの行の大きさ（prepare.py が付ける）の、字数で重みを付けた最頻値。
+    テキストレイヤに大きさが無ければ（スキャン）None。"""
+    weight = {}
+    for f in sorted(C.work_path(work, "text").glob("p*.lines.json")):
+        for line in json.loads(f.read_text(encoding="utf-8")).get("lines", []):
+            if line.get("size"):
+                weight[line["size"]] = weight.get(line["size"], 0) + len(line.get("text", ""))
+    return max(weight, key=weight.get) if weight else None
+
+
+def inline_image_size(path: Path, body_pt) -> tuple:
+    """段落の文の中の画像の、表示の幅と高さ（CSS px）。印刷の本文の字がカードの字と同じ大きさになるように縮める。
+    本文の字の大きさが分からなければ、印刷の大きさ（96 px が 1 インチ）。解像度は crop.py がファイルに残したもの。"""
+    from PIL import Image
+    with Image.open(path) as im:
+        dpi = (im.info.get("dpi") or (250, 250))[0] or 250
+        w, h = im.size
+    inches = 1 / dpi
+    scale = 72 * inches * CARD_TEXT_PX / body_pt if body_pt else 96 * inches
+    return max(1, round(w * scale)), max(1, round(h * scale))
+
+
 def embed_images(work: Path, article, P: Problems) -> tuple:
     count = total = 0
+    body_pt = body_text_pt(work)
     for img in article.find_all("img"):
         src = img.get("src", "")
         alt = img.get("alt")
+        path = None
         if not src.startswith("data:"):
             path = C.work_path(work, src)
             mime = MIME.get(path.suffix.lower())
@@ -382,7 +415,13 @@ def embed_images(work: Path, article, P: Problems) -> tuple:
         if not alt:
             P.warn(img, "img without alt")
         pg = img.get("data-pg")
+        size = None
+        p = img.find_parent("p")
+        if img.find_parent("figure") is None and p and p.get_text(strip=True) and path:
+            size = inline_image_size(path, body_pt)
         img.attrs = {"src": src, "alt": alt or ""}
+        if size:
+            img["width"], img["height"] = str(size[0]), str(size[1])
         if pg:
             img["data-pg"] = pg
     return count, total
@@ -441,8 +480,10 @@ def check_structure(article, P: Problems) -> None:
             P.error(b, f"<{b.name}> inside <p> (the import closes the <p> there; what follows becomes another "
                        f"block or card): {snippet(p)!r}")
     for img in article.find_all("img"):
-        if img.find_parent("figure") is None:
-            P.error(img, "img outside <figure> (on import it is put in a <p> and becomes a card)")
+        p = img.find_parent("p")
+        if img.find_parent("figure") is None and not (p and p.get_text(strip=True)):
+            P.error(img, "img outside <figure> and outside a paragraph's text (on import it is put in a <p> "
+                         "and becomes a card)")
     for t in article.find_all(True):
         cls = " ".join(t.get("class", []))
         if re.search(r"(^|\s)ir-", cls) or (t.get("id") or "").startswith("ir-"):

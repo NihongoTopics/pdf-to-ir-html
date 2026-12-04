@@ -28,6 +28,23 @@ MATHJAX_VERSION = "3.2.2"   # Anki 26.09.2 に同梱の MathJax と同じ版
 READABILITY_STRIPS = ("align", "background", "bgcolor", "border", "cellpadding", "cellspacing", "frame", "hspace",
                       "rules", "style", "valign", "vspace", "class")
 READABILITY_SIZE_ELEMS = ("table", "th", "td", "hr", "pre")   # width と height も外す（DEPRECATED_SIZE_ATTRIBUTE_ELEMS）
+# ただし取り込みは、style のうち文字に付いた印（上線、下線、取り消し線、傍点、小型大文字）だけを Readability の前に
+# とっておき、あとで戻す（アドオンの addon2/ir2/import.js の irTextMarks）。style に書いてよいのはこの性質だけ。
+TEXT_MARK_PROPS = ("text-decoration", "text-decoration-line", "text-decoration-style", "text-decoration-color",
+                   "text-decoration-thickness", "text-emphasis", "text-emphasis-style", "text-emphasis-color",
+                   "text-emphasis-position", "font-variant", "font-variant-caps")
+
+
+def only_text_marks(style: str) -> bool:
+    """style 属性の値が、取り込みで残る文字の印（TEXT_MARK_PROPS）だけでできているか。"""
+    decls = [d for d in style.split(";") if d.strip()]
+    for d in decls:
+        prop, sep, value = d.partition(":")
+        if not sep or prop.strip().lower() not in TEXT_MARK_PROPS or "url(" in value.lower():
+            return False
+        if prop.strip().lower() == "font-variant" and value.strip().lower() not in ("small-caps", "all-small-caps"):
+            return False
+    return bool(decls)
 
 
 def env() -> dict:

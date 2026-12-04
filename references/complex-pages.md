@@ -38,6 +38,8 @@ $PY $S/draft.py WORK --pages 3-8
    - 拡大: `$PY $S/crop.py WORK N --box x0,y0,x1,y1 --zoom`（標準の大きさ。小さすぎて読めないときだけ `--large`。
      トークンが約 3 倍になる）。座標は下書きの `data-box` か、`$PY $S/crop.py WORK N --grid` で作る目盛り付きの画像
      `pages/pNNNN.grid.png` から読む。
+   - 字に付いた印（斜体、太字、下線、上線、傍点、ルビなど）は、テキストレイヤにも OCR にも無い。画像で探し、拡大して、
+     掛かっている字を確かめて書く（markup.md の 12）。
    - 読めない文字は推測で埋めない（markup.md の 11）。
    - 前のページから続く段落には `data-pdf-cont`（markup.md の 4）。前のページの末尾を確かめてから付ける。
 

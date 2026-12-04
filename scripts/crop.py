@@ -141,6 +141,7 @@ def main() -> None:
     dpi = a.dpi or default_dpi(page)
     im = render_box(m["pdf"], page, box, dpi)
     if im.width > a.max_width:
+        dpi = dpi * a.max_width / im.width
         im = im.resize((a.max_width, round(im.height * a.max_width / im.width)), Image.LANCZOS)
     fmt = a.format
     if fmt == "auto":
@@ -151,11 +152,12 @@ def main() -> None:
     for old in (out.with_suffix(".png"), out.with_suffix(".jpg")):
         if old != out and old.exists():
             old.unlink()   # 同じ名前で形式の違う古い切り出しを残さない（assemble.py が迷う）
+    # 解像度をファイルに残す。assemble.py が、文の中の画像（画像にした式）を本文の字の大きさに合わせるのに使う
     if fmt == "jpg":
-        im.save(out, quality=88, optimize=True)
+        im.save(out, quality=88, optimize=True, dpi=(dpi, dpi))
     else:
-        im.save(out, optimize=True)
-    print(f"{out}  {im.width}x{im.height}  {out.stat().st_size // 1024} KB  ({dpi} dpi, {fmt})")
+        im.save(out, optimize=True, dpi=(dpi, dpi))
+    print(f"{out}  {im.width}x{im.height}  {out.stat().st_size // 1024} KB  ({round(dpi)} dpi, {fmt})")
 
 
 if __name__ == "__main__":

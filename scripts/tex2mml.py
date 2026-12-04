@@ -23,8 +23,8 @@ node と mathjax-full は setup.py が用意する（CACHE/env.json）。
   ふつうの R になる）。そこで mi, mn, mo, mtext, ms の文字を Unicode の数学用英数字記号
   （𝐌 U+1D40C, ℝ U+211D など）に置き換え、属性を外す。対応する記号の無い文字はそのまま残す。
   mathvariant="normal"（\\mathrm{d}）は効くので残す。
-- menclose（\\boxed, \\cancel など）は QtWebEngine では枠も斜線も出ない。枠と斜線を style で描くことはしない
-  （取り込みで style が外れるため）。menclose は MathJax の出力のまま残り、中の式だけが出る。
+- menclose（\\boxed, \\cancel など）は QtWebEngine では枠も斜線も出ず、中の式だけが出る。印刷された印が消えるので、
+  assemble.py はこれを誤りとして出す。そういう式は画像にする（references/figures-tables-math.md の 8）。
 """
 import sys
 sys.dont_write_bytecode = True   # before importing _common, so no __pycache__ is written
