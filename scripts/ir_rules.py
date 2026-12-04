@@ -8,6 +8,7 @@ card.css を読む関数なので、card.css の中身を返す関数にした�
 いまのアドオンは、同じ規則を addon2/ir2/import.js の irPrepare（Pilcrow と同じファイル）でブラウザの中で動かす。ブラウザは p の中の
 見出しの開始タグで p を閉じるので、ここの lift_headings はそれを写したものに当たる。Markdown は今は平文として取り込む。
 import.js の規則が変わったら、ここも合わせて直す。
+`addon2/` で始まるパスと c837b57 は、アドオンのリポジトリ（https://github.com/NihongoTopics/Paragraph-Based-Incremental-Reading）の中のもの。
 """
 
 import re

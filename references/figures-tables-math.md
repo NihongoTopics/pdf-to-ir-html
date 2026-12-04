@@ -1,7 +1,7 @@
 # 図、表、数式の書き方
 
 `markup.md` の続き（節の番号はそちらと通し）。図、写真、グラフ、樹形図、表、数式のあるページで読む。
-理由は 2026-09-25 に Anki 26.09.2（QtWebEngine 6.11.2、Chrome 140）で確かめたものと、2026-10-15 に アドオンの取り込みの規則の写し（scripts/ir_rules.py）で確かめたもの。
+理由は 2026-09-25 に Anki 26.09.2（QtWebEngine 6.11.2、Chrome 140）で確かめたものと、2026-10-15 に アドオンの取り込みの規則の写し（scripts/ir_rules.py）で確かめたもの。`addon2/` で始まるパスは、アドオンのリポジトリ（https://github.com/NihongoTopics/Paragraph-Based-Incremental-Reading）の中のもの。
 
 ## 6 図、画像、グラフ、樹形図
 

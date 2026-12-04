@@ -1,0 +1,19 @@
+.DS_Store
+
+# Made by Python and its tools.
+__pycache__/
+*.pyc
+.ruff_cache/
+
+# The skill's zip, made for a release: it goes to the release, not the repository.
+*.zip
+
+# Documentation kept for reference while working (Apple's HIG, notes on Gopen and Swan): a link to Pilcrow's
+# References folder, not part of the skill. It is not named References because the skill has references/, and
+# macOS does not tell the two names apart.
+/Reference Library
+
+# Claude Code's instructions and local settings.
+/CLAUDE.md
+/CLAUDE.local.md
+/.claude/

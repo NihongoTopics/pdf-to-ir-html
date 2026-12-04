@@ -4,6 +4,7 @@ SKILL.md の手順 2 と 3 で書くファイルの規則。図、表、数式�
 
 規則の多くは アドオンの取り込みの動作から来ている。各項目の「理由」に書いた。根拠は、2026-09-25 に Anki 26.09.2（QtWebEngine 6.11.2、Chrome 140）で
 確かめたものと、2026-10-15 に アドオンの取り込みの規則の写し（scripts/ir_rules.py）で確かめたもの。取り込みの規則は addon2/ir2/import.js の irPrepare にある（Pilcrow と同じファイル）。
+`addon2/` で始まるパスは、アドオンのリポジトリ（https://github.com/NihongoTopics/Paragraph-Based-Incremental-Reading）の中のもの。
 アドオンの取り込みダイアログは HTML のファイルを Mozilla Readability に通して本文を取り出し（2026-10-16 から）、題を h1 として
 本文の前に置く。そのあと文書の直下の p とリストを 1 個ずつ `<div data-ir>` で包んでカードにする（取り込みの irPrepare）。
 Readability は style と class の属性と、表示用とする属性（align, border, bgcolor, valign など。表の width と height も）を外す。
