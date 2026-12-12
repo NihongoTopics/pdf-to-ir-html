@@ -204,6 +204,16 @@ def clean_soft_hyphens(text: str) -> str:
     return t
 
 
+_XML_BAD = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+
+
+def xml_safe(s: str) -> str:
+    """XML 1.0 で書けない文字（制御文字など）を U+FFFD に替える。pdftotext と pdftohtml は、文字の層にある
+    制御文字をそのまま XML に書くことがあり、そのままでは読めない（2026-12-12、Giegerich 2012 の p.3 の © が \\x02）。
+    U+FFFD は読めない字の印として残るので、そこはページの画像で読む。"""
+    return _XML_BAD.sub("\ufffd", s)
+
+
 def font_runs(pdf: str) -> dict:
     """pdftohtml -xml の文字のかたまりと、その字の大きさと太字。{n: [(x0, y0, x1, y1, size, bold, 字数)]}（pt）。
 
@@ -219,7 +229,7 @@ def font_runs(pdf: str) -> dict:
         xml = base.with_suffix(".xml")
         if r.returncode != 0 or not xml.exists():
             return {}
-        root = ET.fromstring(xml.read_text(encoding="utf-8", errors="replace"))
+        root = ET.fromstring(xml_safe(xml.read_text(encoding="utf-8", errors="replace")))
     sizes, out = {}, {}
     for page in root.iter("page"):
         for fs in page.iter("fontspec"):
@@ -252,7 +262,7 @@ def bbox_lines(pdf: str, geo: dict) -> dict:
     """pdftotext -bbox-layout の全ページを読み、{n: [行]} にする。位置は表示される向きのページに対する割合
     （-bbox-layout の語の位置は回転を当てたあとの座標。page の width と height は回転前。2026-09-26 に確認）。"""
     xml = C.run(["pdftotext", "-enc", "UTF-8", "-bbox-layout", pdf, "-"]).stdout
-    root = ET.fromstring(xml)
+    root = ET.fromstring(xml_safe(xml))
     out = {}
     for n, page in enumerate(root.iter(XHTML + "page"), 1):
         w, h, _ = geo[n]
