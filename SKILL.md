@@ -55,7 +55,10 @@ PDF から、アドオン Paragraph-Based Incremental Reading が取り込める
 - 段落が離れた所の図、表、式、節、脚注を名前で指していれば（"Figure 3" など）、その語句を行き先へのリンク
   （`<a href="#fig3">` と、行き先の `id="fig3"`）にする。学習画面でリンクを押すと行き先まで動く。行き先から戻るリンクは書かない
   （markup.md の 13）。
-- 出力は `<article lang="…">` 1 個だけ（`<html>`, `<head>`, `<title>` は取り込みで使われないので書かない）。各ページの最初の要素の中に、そのページの番号を持つ空の
+- 出力は、先頭の `<title>` 1 行と `<article lang="…">` 1 個（`<html>`, `<head>`, `<body>` は書かない）。`<title>` には文書の題（article の `<h1>` の文字から注の合印の `<sup>` を除いたもの）を書く（手順 6）。
+  理由: アドオンの import.js は Readability の `article.title` を h1 として本文の前に置く。Readability は題を `<title>` から取り、`<title>` が無いと
+  `<h1>` が 1 個なら h1 の文字を使うが、それが空白で区切って 4 語以下なら捨てて空の題に戻る（空白の無い日本語の題は 1 語と数える）。題が空だと
+  import.js は h1 を置かず、Readability は記事の h1 を h2 に替えるので、題が題として出ない。`<title>` があればこの戻り先が題になる。各ページの最初の要素の中に、そのページの番号を持つ空の
   `<span data-pdf-page="N" data-page-label="印刷されたページ番号">` を入れる（assemble.py がする）。
   この span は表示に出ず、どの文がどのページから来たかを残す。段落の間には入れない
   （入れると、そこにカードでないブロックができ、アドオンの PBIR → Merge Previous / Merge Next が使えなくなる）。
@@ -148,6 +151,52 @@ $PY $S/check.py OUT.html --work WORK
 - `visual check: worth doing …` と出たときだけ、`python3 $S/setup.py --render` のあと `--render` を付けて動かし、
   `WORK/check/preview-NN.png` で数式、表、図、右から左の文字、字に付いた印をページの画像と見比べる。`not needed` なら画像は作らない。
 - 直すときは `frag/` を直し、手順 4 からやり直す。出力の HTML を直接直さない。
+
+### 6 題を `<title>` に入れる
+
+assemble.py は `<article>` だけを書くので、点検が済んだあとで、出力の先頭に `<title>` を足す（理由は「出力の形」）。
+文字は article の最初の `<h1>` の文字から、注の合印の `<sup>`（`data-pdf-footnote` の注の先頭の合印と同じ文字のものと、
+注へのリンクの `<sup>`）を除いたものにする。合印は題の文字ではなく、`<title>` に入ると題の終わりに「*」や「1」が付く。
+合印でない `<sup>`（`m<sup>2</sup>` など）は残す。
+
+ただし題に「: 」があるとき、Readability は h1 か h2 の文字（textContent）が `<title>` とまったく同じでなければ「: 」の前を切ることがある
+（「: 」の後ろが 5 語以上で、前が 5 語以下のとき）。合印を除くと切られるときだけ、スクリプトは合印を含めた h1 の文字をそのまま `<title>` にして
+NOTE を出す。そのときは題の終わりに合印が付くことを利用者に伝える。h1 の中に空白や改行の続きがあると同じ文字にできないので、スクリプトは止まる。
+frag/ の h1 を 1 行にして、手順 4 からやり直す。
+
+```
+python3 -I - OUT.html <<'EOF'
+import sys, re, html
+p = sys.argv[1]; s = open(p, encoding='utf-8').read()
+h = re.search(r'<h1\b[^>]*>(.*?)</h1>', s, re.S).group(1)
+text = lambda x: html.unescape(re.sub(r'<[^>]+>', '', x))
+squash = lambda x: re.sub(r'[ \t\n\f\r]+', ' ', x).strip()   # document.title と同じ空白の詰め方
+marks = set(re.findall(r'<p\b[^>]*data-pdf-footnote[^>]*>\s*<sup\b[^>]*>(.*?)</sup>', s, re.S))
+def drop(m):   # 注の合印の <sup> だけを外す（m<sup>2</sup> などは残す）
+    return '' if 'href="#' in m.group(0) or m.group(1) in marks else m.group(0)
+t = squash(text(re.sub(r'<sup\b[^>]*>(.*?)</sup>', drop, h, flags=re.S)))
+raw = text(h).strip()   # h1 の textContent
+def readability(o):   # Readability の _getArticleTitle の「: 」の枝（同じ文字の h1 が無いとき）
+    wc = lambda x: len(re.split(r'\s+', x))
+    c = o[o.rindex(':') + 1:]
+    if wc(c) < 3: c = o[o.index(':') + 1:]
+    elif wc(o[:o.index(':')]) > 5: c = o
+    c = re.sub(r'\s{2,}', ' ', c.strip())
+    return o if wc(c) <= 4 else c
+if ': ' in t and not re.search(r' [|\-\\/>»] ', t) and t != raw and readability(t) != t:
+    if squash(raw) != raw:
+        sys.exit('h1 に空白や改行の続きがある: frag/ の h1 を 1 行にして、手順 4 からやり直す')
+    t = raw
+    print('NOTE: 合印を外すと Readability が「: 」の前を切るので、h1 の文字のまま（合印も含めて）<title> に入れた')
+open(p, 'w', encoding='utf-8').write('<title>' + html.escape(t, quote=False) + '</title>\n' + s)
+print(t)
+EOF
+```
+
+- check.py には Readability が無いので、`<title>` を足したあとに動かすと、`<title>` を「p.None」のカード 1 枚と数える。
+  実際の取り込みでは `<title>` は head に入り、カードにならない。check.py は `<title>` を足す前に動かす。
+- 題に「 | 」「 - 」「 / 」「 > 」「 » 」（前後に空白のある区切り）があると、Readability は題の一部を切る。そのときは利用者に伝える。
+- 手順 4 からやり直したときは、この手順もやり直す（assemble.py の出力には `<title>` が無い）。
 
 ## してはいけないこと
 

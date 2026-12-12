@@ -6,7 +6,7 @@
 
   --lang   文書の主な言語（BCP 47）。全体を包む <article lang="..."> に付く。
 
-出力は <article> 1 個だけ（<html>, <head>, <title>, <body> は書かない）。取り込みは body の中身だけを使い
+出力は <article> 1 個だけ（<html>, <head>, <body> は書かない。<title> は SKILL.md の手順 6 で足す）。取り込みは body の中身だけを使い
 （取り込みの import.js の irPrepare）、文字コードは宣言が無くても UTF-8 として読む（core.decode_text）。取り込みで残らないもの
 （style、class、Readability の表示用の属性）は出力に書かない。check.py が確かめる。
 
